@@ -1,12 +1,12 @@
 package ch.bbw.pr.tresorbackend.service.impl;
 
 import ch.bbw.pr.tresorbackend.exception.ApplicationError;
+import ch.bbw.pr.tresorbackend.jwt.JwtService;
 import ch.bbw.pr.tresorbackend.model.*;
 import ch.bbw.pr.tresorbackend.model.auth.AuthResponse;
 import ch.bbw.pr.tresorbackend.model.auth.RotationResult;
 import ch.bbw.pr.tresorbackend.model.user.User;
 import ch.bbw.pr.tresorbackend.service.AuthService;
-import ch.bbw.pr.tresorbackend.service.JwtService;
 import ch.bbw.pr.tresorbackend.service.RefreshTokenService;
 import ch.bbw.pr.tresorbackend.service.UserService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -29,7 +29,7 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponse login(String email, HttpServletResponse response) throws ApplicationError {
         User user = userService.findByEmail(email);
 
-        String accessToken = jwtService.generateAccessToken(user);
+        String accessToken = jwtService.generateToken(user.getEmail());
 
         String refreshToken = refreshTokenService.createRefreshToken(user);
         addRefreshTokenCookie(response, refreshToken);
@@ -48,7 +48,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         RotationResult result = refreshTokenService.validateAndRotate(refreshToken);
-        String accessToken = jwtService.generateAccessToken(result.getUser());
+        String accessToken = jwtService.generateToken(result.getUser().getEmail());
         addRefreshTokenCookie(response, result.getRefreshToken());
 
         return new AuthResponse(

@@ -1,22 +1,24 @@
 package ch.bbw.pr.tresorbackend;
 
-import ch.bbw.pr.tresorbackend.jwt.CustomJwtAuthenticationConverter;
+import ch.bbw.pr.tresorbackend.jwt.JwtAuthenticationFilter;
+import ch.bbw.pr.tresorbackend.jwt.JwtService;
 import ch.bbw.pr.tresorbackend.model.ConfigProperties;
 import ch.bbw.pr.tresorbackend.features.oauth2.OAuth2LoginSuccessHandler;
 import ch.bbw.pr.tresorbackend.features.oauth2.OAuth2UserService;
+import ch.bbw.pr.tresorbackend.service.UserService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -28,7 +30,7 @@ import java.util.List;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, ConfigProperties configProperties, OAuth2UserService oAuth2UserService, OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler, CustomJwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, ConfigProperties configProperties, OAuth2UserService oAuth2UserService, OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler, JwtService jwtService, UserService userService) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(
@@ -50,19 +52,8 @@ public class SecurityConfig {
                 .requestMatchers("/oauth2/**").permitAll()
                 .anyRequest().authenticated()
             )
-            .exceptionHandling(exception -> exception
-                .defaultAuthenticationEntryPointFor(
-                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
-                    new AntPathRequestMatcher("/api/**")
-                )
-            )
-            .oauth2ResourceServer(oauth ->
-                oauth.jwt(jwtConfigurer ->
-                    jwtConfigurer.jwtAuthenticationConverter(
-                        jwtAuthenticationConverter
-                    )
-                )
-            )
+            .httpBasic(Customizer.withDefaults())
+            .addFilterBefore(new JwtAuthenticationFilter(jwtService, userService), UsernamePasswordAuthenticationFilter.class)
             .oauth2Login(oauth ->
                 oauth.userInfoEndpoint(userInfo ->
                         userInfo.userService(oAuth2UserService)
@@ -71,6 +62,11 @@ public class SecurityConfig {
             );
 
         return http.build();
+    }
+
+    @Bean
+    public UserDetailsService userDetailsService(UserService userService) {
+        return new TresorUserDetailsService(userService);
     }
 
     @Bean
