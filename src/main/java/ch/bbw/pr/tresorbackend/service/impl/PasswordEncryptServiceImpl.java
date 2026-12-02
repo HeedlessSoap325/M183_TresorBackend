@@ -1,5 +1,6 @@
 package ch.bbw.pr.tresorbackend.service.impl;
 
+import ch.bbw.pr.tresorbackend.TresorPasswordEncoder;
 import ch.bbw.pr.tresorbackend.model.ConfigProperties;
 import ch.bbw.pr.tresorbackend.service.PasswordEncryptService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -12,21 +13,19 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class PasswordEncryptServiceImpl implements PasswordEncryptService {
-    private final ConfigProperties configProperties;
-    private final BCryptPasswordEncoder bCryptPasswordEncoder;
+    private final TresorPasswordEncoder tresorPasswordEncoder;
 
     public PasswordEncryptServiceImpl(ConfigProperties configProperties) {
-        this.configProperties = configProperties;
-        bCryptPasswordEncoder = new BCryptPasswordEncoder(12);
+        tresorPasswordEncoder = new TresorPasswordEncoder(configProperties);
     }
 
     @Override
     public String hashPassword(String password) {
-        return bCryptPasswordEncoder.encode(password + configProperties.getPepper());
+        return tresorPasswordEncoder.encode(password);
     }
 
     @Override
     public boolean matchPassword(String password, String hashedPassword) {
-        return bCryptPasswordEncoder.matches(password + configProperties.getPepper(), hashedPassword);
+        return tresorPasswordEncoder.matches(hashedPassword, password);
     }
 }

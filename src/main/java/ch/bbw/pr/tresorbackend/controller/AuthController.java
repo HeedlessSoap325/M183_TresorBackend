@@ -4,7 +4,7 @@ import ch.bbw.pr.tresorbackend.TresorbackendApplication;
 import ch.bbw.pr.tresorbackend.exception.ApplicationError;
 import ch.bbw.pr.tresorbackend.model.*;
 import ch.bbw.pr.tresorbackend.model.auth.AuthResponse;
-import ch.bbw.pr.tresorbackend.model.auth.LoginUser;
+import ch.bbw.pr.tresorbackend.model.auth.LoginOTP;
 import ch.bbw.pr.tresorbackend.model.auth.RegisterUser;
 import ch.bbw.pr.tresorbackend.model.auth.ResetPassword;
 import ch.bbw.pr.tresorbackend.model.twoFA.TwoFactorAuthenticationEnableResponse;
@@ -14,11 +14,13 @@ import ch.bbw.pr.tresorbackend.model.user.SecurityRole;
 import ch.bbw.pr.tresorbackend.model.user.User;
 import ch.bbw.pr.tresorbackend.service.*;
 import ch.bbw.pr.tresorbackend.features.twoFA.TwoFactorAuthenticationService;
+import jakarta.annotation.Nullable;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.bcrypt.BCrypt;
 import org.springframework.web.bind.annotation.*;
@@ -71,29 +73,28 @@ public class AuthController {
     // simple login with no websecurity, just name and password
     @CrossOrigin(origins = "${dev.heedlesssoap.tresorbackend.cross-origin}")
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> doLoginUser(@Valid @RequestBody LoginUser loginUser, HttpServletResponse response) throws ApplicationError {
-        TresorbackendApplication.getLogger().info("AuthController.doLoginUser: LoginUser(email = {})", loginUser.getEmail());
-
-        User user = userService.findByEmail(loginUser.getEmail());
-
-        if (!passwordService.matchPassword(loginUser.getPassword(), user.getPassword())) {
-            TresorbackendApplication.getLogger().info("AuthController.doLoginUser: provided password and hash didn't match");
-            throw new ApplicationError(HttpStatus.BAD_REQUEST, "Email and password combination does not match");
-        }
+    public ResponseEntity<AuthResponse> doLoginUser(Authentication authentication, @RequestBody(required = false) LoginOTP loginOTP, HttpServletResponse response) throws ApplicationError {
+        User user = userService.findByEmail(authentication.getName());
 
         if (twoFactorAuthenticationService.is2FAActive(user)) {
-            if (loginUser.getOtp() == null) {
-                throw new ApplicationError(HttpStatus.TEMPORARY_REDIRECT, "Please provide your OTP");
+            if (loginOTP == null || loginOTP.getOtp() == null) {
+                throw new ApplicationError(
+                    HttpStatus.BAD_REQUEST,
+                    "Please provide your OTP"
+                );
             }
 
-            if (!twoFactorAuthenticationService.isValid(user, loginUser.getOtp())) {
-                throw new ApplicationError(HttpStatus.BAD_REQUEST, "Two-factor authentication is invalid");
+            if (!twoFactorAuthenticationService.isValid(user, loginOTP.getOtp())) {
+                throw new ApplicationError(
+                    HttpStatus.BAD_REQUEST,
+                    "Two-factor authentication is invalid"
+                );
             }
         }
 
-        TresorbackendApplication.getLogger().info("AuthController.doLoginUser: login successful");
-
-        return ResponseEntity.ok(authService.login(loginUser.getEmail(), response));
+        return ResponseEntity.ok(
+            authService.login(authentication.getName(), response)
+        );
     }
 
     @CrossOrigin(origins = "${dev.heedlesssoap.tresorbackend.cross-origin}")
